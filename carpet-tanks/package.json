@@ -1,0 +1,27 @@
+{
+  "name": "carpet-tanks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Couch multiplayer AR tank battles for family and friends, on your real floor. Runs in the phone browser, phones connect directly, nothing to install.",
+  "author": "Marcin Bartoszewski <info@3dpartdesign.com> (https://www.3dpartdesign.com)",
+  "homepage": "https://www.3dpartdesign.com/carpet-tanks/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3dpartdesign/games.git",
+    "directory": "carpet-tanks"
+  },
+  "license": "SEE LICENSE IN LICENSE.md",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/rules.mjs && node test/commandos.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/baloo-2": "^5.3.1",
+    "@fontsource/titan-one": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.188.0"
+  }
+}
