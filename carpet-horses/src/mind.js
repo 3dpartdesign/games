@@ -1,0 +1,20 @@
+// What a horse is like. The coat decides the temperament, the coat and the name together decide what this one horse likes.
+// So two black horses are both wild, but one is mad about carrots and the other wants its nose stroked.
+// pace: speed on the track. zone: how long the landing spot behind a jump is, so how easy the horse is to jump. patience: seconds of urging before it has had enough.
+// drain: how fast it gets tired. nerve: how fast it gets nervous. spook: how easily a dog scares it. stray: how easily it gets distracted.
+// gain: how fast it learns to trust, start: trust at the first meeting
+export const TEMPER = [
+  { key: 'foodie', name: 'Cheerful foodie', short: 'Foodie', line: 'Good-natured and always hungry. Drifts toward every treat it can smell, and stops longer to eat one.', tip: 'Tires a little faster, so plan its hay. Keep it away from thrown treats.', pace: 7.13, zone: 2.7, patience: 3.6, drain: 1.1, nerve: .9, spook: .8, stray: .5, gain: .62, start: 20 },
+  { key: 'wild', name: 'Wild', short: 'Wild', line: 'The fastest of all, proud and touchy. Knocks poles, bolts and spooks easily until it trusts you.', tip: 'Don’t push it too long. Cuddle it in the stable, and it carries you like the wind.', pace: 7.5, zone: 2.0, patience: 2.3, drain: 1.15, nerve: 1.35, spook: 1.6, stray: .9, gain: .4, start: 6 },
+  { key: 'gentle', name: 'Gentle', short: 'Gentle', line: 'Slow, steady and obedient. Easy to jump, hard to upset, and it seldom needs a break.', tip: 'It wins by not making mistakes. You can urge it on longer than the others.', pace: 6.8, zone: 3.3, patience: 6, drain: .8, nerve: .55, spook: .35, stray: .1, gain: .85, start: 40 },
+  { key: 'moody', name: 'Has its own mind', short: 'Moody', line: 'Quick and clever, sweet one minute and stubborn the next. May stop just to sniff a flower.', tip: 'Give it what it wishes for in the stable. A calm moody horse hardly ever stops.', pace: 7.52, zone: 2.35, patience: 3.1, drain: 1.0, nerve: 1.1, spook: 1.2, stray: 1, gain: .55, start: 18 },
+];
+export const SPOTS = ['nose', 'neck', 'back', 'rump'], TREATS = ['hay', 'apple', 'carrot'], HOBBIES = ['brush', 'jump', 'gallop', 'pals'];
+export const WISHES = ['', 'hay', 'water', 'apple', 'carrot', 'brush', 'cuddle'];
+export const WISH = { hay: 'would like some hay', water: 'would like some water', apple: 'would love an apple', carrot: 'would love a carrot', brush: 'would like to be brushed', cuddle: 'would like a cuddle' };
+export const SULKS = ['', 'You left before it had what it wanted', 'You touched a spot it can’t stand', 'You pushed it too long', ''];
+export const LIKES = { hay: 'Hay', apple: 'Apples', carrot: 'Carrots', nose: 'Its nose', neck: 'Its neck', back: 'Its back', rump: 'Its rump', brush: 'Being brushed', jump: 'Jumping', gallop: 'Going at full speed', pals: 'Meeting cats' };
+export const LEVELS = [[0, 'Strangers', ''], [25, 'Getting to know each other', 'It trusts you a little'], [50, 'Friends', 'New trick: a bow'], [75, 'Good friends', 'New trick: standing up tall'], [95, 'Best friends', 'Hardly anything upsets it now']];
+export const level = v => LEVELS.reduce((a, l, i) => v >= l[0] ? i : a, 0), TRICKS = ['bow', 'rear'];
+export function nature(name, c) { let h = 2166136261 ^ c * 7919; for (const ch of String(name).toLowerCase()) h = Math.imul(h ^ ch.codePointAt(0), 16777619); const r = n => { h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) % n; }; const spot = r(4), hate = (spot + 1 + r(3)) % 4; return { treat: TREATS[c === 1 ? 1 + r(2) : r(3)], spot: SPOTS[spot], hobby: c === 1 ? ['gallop', 'jump', 'gallop'][r(3)] : c === 2 ? ['brush', 'pals', 'brush'][r(3)] : HOBBIES[r(4)], hate: SPOTS[hate] }; }
+export const safeMem = (m, c) => ({ love: Number.isFinite(m?.love) ? Math.max(0, Math.min(100, m.love)) : TEMPER[c].start, kn: Number.isInteger(m?.kn) ? m.kn & 15 : 0, nv: Number.isFinite(m?.nv) ? Math.max(-15, Math.min(15, m.nv)) : 0 }); // nv: how you have been riding it lately, from very steady (-15) to very nervous (15)

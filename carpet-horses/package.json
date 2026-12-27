@@ -1,0 +1,28 @@
+{
+  "name": "carpet-horses",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A sweet AR horse race on your real floor: jump, plan your stable stops and look after your horse better than your rivals. Runs in the phone browser, nothing to install.",
+  "author": "Marcin Bartoszewski <info@3dpartdesign.com> (https://www.3dpartdesign.com)",
+  "homepage": "https://www.3dpartdesign.com/carpet-horses/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/3dpartdesign/games.git",
+    "directory": "carpet-horses"
+  },
+  "license": "SEE LICENSE IN LICENSE.md",
+  "scripts": {
+    "build": "node build.mjs",
+    "sculpt": "node tools/sculpt.mjs",
+    "test": "node test/rules.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fredoka": "^6.0.0",
+    "@fontsource-variable/nunito": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.188.0"
+  }
+}
