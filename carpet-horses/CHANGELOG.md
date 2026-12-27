@@ -3,9 +3,12 @@
 ```
 1.0  First release.
      A race of 13 laps with stops at the stable. The first to win 3 races gets the cup.
-     You ride: the left thumb steers, short pushes make the horse gallop. On its own it only walks.
-     The button goes from green to red as the horse loses patience. Push too long and it stops listening or throws you off.
-     After three times only a cuddle in the stable helps.
+     You ride with one thumb: a little push on the stick is a trot, all the way is a gallop. On its own the horse only walks.
+     Galloping takes breath, clean jumps give some back. An empty horse trots until it feels better.
+     One tap on Faster is a short burst for those who want more. A tired horse takes it badly and may throw you off.
+     After three times it wants a cuddle in the stable first.
+     Without a camera you ride right behind your horse, or look at the whole meadow.
+     When the phone loses the floor, it finds its place again by itself, from any side.
      Press to jump and hold for a longer jump. Let go over the green, or the poles fall. From a walk it makes a small hop.
      Food, water and calm run down on the way. The stable button takes you straight there, only whole laps count.
      In the stable you fetch hay, water and treats on foot, cuddle and brush. One of each, first come first served.

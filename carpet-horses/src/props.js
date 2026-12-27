@@ -4,7 +4,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TW } from './track.js'; import { V0, V1, BOXV, STALLV } from './stable.js';
 export const C = h => new THREE.Color(h), M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .75, ...o });
 export const canvasTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d', { willReadFrequently: true }), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-const store = {}; export const once = (k, f) => store[k] ||= f();
+const store = {}; // When the camera rides behind you, whatever comes between it and your rider turns see-through. SEE: center on the screen in pixels, depth, radius (0 = off)
+export const SEE = { value: new THREE.Vector4(0, 0, 0, 0) };
+const NOGH = { value: 0 }; // uGh: how see-through a whole horse is, -1: never
+export function see(s) { s.uniforms.uSee = SEE; s.uniforms.uGh = NOGH; s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec4 uSee; uniform float uGh;
+float bay(vec2 p) { vec2 a = floor(mod(p, 4.)); float x = mod(a.x, 2.), y = mod(a.y, 2.), X = floor(a.x / 2.), Y = floor(a.y / 2.); return (4. * mod(2. * x + 3. * y, 4.) + mod(2. * X + 3. * Y, 4.) + .5) / 16.; }
+void main() { if (uGh > 0. && bay(gl_FragCoord.xy) < uGh) discard; if (uGh >= 0. && uSee.w > 0. && 1. / gl_FragCoord.w < uSee.z) { float d = length((gl_FragCoord.xy - uSee.xy) * vec2(1., .72)) / uSee.w; if (d < 1. && bay(gl_FragCoord.xy) < .86 * smoothstep(1., .72, d)) discard; }`); }
+THREE.Material.prototype.onBeforeCompile = function (s) { if (!this.isMeshDepthMaterial && !this.isShaderMaterial) see(s); };
+export const once = (k, f) => store[k] ||= f();
 export const FONT = '"Fredoka","Baloo 2",sans-serif', HP = Math.PI / 2, PASTEL = ['#ff8fbf', '#ffc65c', '#8fd6a0', '#7cc8ee', '#b99af2', '#ff9f86'];
 // paints solids with vertex colors and merges them into one
 class Kit { constructor() { this.p = []; } add(g, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) { g = g.index ? g.toNonIndexed() : g.clone(); for (const n of Object.keys(g.attributes)) if (!['position', 'normal'].includes(n)) g.deleteAttribute(n); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s))); const n = g.attributes.position.count, c = C(col), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.p.push(g); return this; } geo() { return mergeGeometries(this.p); } }

@@ -19,6 +19,7 @@ There is no online play with strangers, no chat and no shop. If you play it with
 ## What’s in it
 
 - **Your room is the battlefield.** Mark the corners, walk around once, and the game maps the floor and the objects standing on it. Tanks can’t drive through your coffee table.
+- **Finds its place again.** Look away or walk around, then point the phone at the floor from any side: the game recognizes it by itself.
 - **Raise the barrel, mind the wind.** Hold to lift the cannon, let go to shoot.
 - **Airstrikes.** An atomic bomb with a shock wave along the floor, a napalm run, four commandos on a rope who hunt the tank you point at, or a rare stealth bomber that nobody sees coming.
 - **Defense.** A smoke screen hides your tank. Hacking jams an enemy for 10 seconds: weapons offline, controls reversed, glitches all over the screen.

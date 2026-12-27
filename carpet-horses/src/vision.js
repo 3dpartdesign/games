@@ -227,11 +227,46 @@ export class MarkerDetector {
 const h2 = MARKER_SIZE / 2;
 export const MARKER_WORLD = [[-h2, h2], [h2, h2], [h2, -h2], [-h2, -h2]];
 
+// ---------- finding the place again, from anywhere ----------
+// Every keyframe leaves prints of the floor: small patches as seen straight from above, 256 bits each. With the vertical from the sensors the
+// current picture can be flattened in the same way, whatever the angle. Matching prints then give the place, even from the other side of the mat.
+const PR = .13, PAIRS = (() => { let q = 12345; const r = () => (q = q * 16807 % 2147483647) / 2147483647, g = () => { let x; do x = (r() + r() + r() + r() - 2) * .075; while (Math.abs(x) > PR * .7); return x; }; return Float32Array.from({ length: 1024 }, g); })();
+const pop = v => { v -= v >>> 1 & 0x55555555; v = (v & 0x33333333) + (v >>> 2 & 0x33333333); return Math.imul(v + (v >>> 4) & 0x0f0f0f0f, 0x01010101) >>> 24; };
+function spots(s, G, per) { // the strongest corners, spread evenly
+  const { w, h, d } = s, cell = Math.max(8, w / G), gx = Math.ceil(w / cell), gy = Math.ceil(h / cell), L = Array.from({ length: gx * gy }, () => []);
+  for (let y = 5; y < h - 5; y++) for (let x = 5; x < w - 5; x++) { const i = y * w + x; if (Math.abs(d[i + 2] - d[i - 2]) + Math.abs(d[i + 2 * w] - d[i - 2 * w]) + Math.abs(d[i + w + 1] - d[i - w - 1]) < 14) continue; let a = 0, b = 0, e = 0; for (let j = -2; j <= 2; j++) for (let n = -2; n <= 2; n++) { const o = i + j * w + n, X = d[o + 1] - d[o - 1], Y = d[o + w] - d[o - w]; a += X * X; b += X * Y; e += Y * Y; } const m = (a + e) / 2 - Math.sqrt(((a - e) / 2) ** 2 + b * b); if (m < 350) continue; const c = L[(y / cell | 0) * gx + (x / cell | 0)], k = c.findIndex(q => Math.abs(q[0] - x) < 5 && Math.abs(q[1] - y) < 5); if (k >= 0) { if (c[k][2] < m) c[k] = [x, y, m]; } else { c.push([x, y, m]); if (c.length > per * 3) { c.sort((p, q) => q[2] - p[2]); c.length = per; } } }
+  return L.flatMap(c => c.sort((p, q) => q[2] - p[2]).slice(0, per));
+}
+class Prints {
+  constructor(T) { this.T = T; this.n = 0; }
+  // points of a picture on the floor, with their size there
+  points(pyr, P, K, per) { const o = []; for (const [x, y] of spots(pyr[1], 11, per)) { const u = (x + .5) * 2 - .5, v = (y + .5) * 2 - .5, r = unproject(P, K, u, v); if (!r || r[2] < .3 || r[3] > 4.5) continue; o.push({ X: r[0], Y: r[1], u, v, J: this.T.jac(P, K, r[0], r[1]) }); } return o; }
+  print(pyr, q, c, s, out, at) { // c, s: turn of the patch
+    const J = q.J, m = Math.min(Math.hypot(J[0], J[2]), Math.hypot(J[1], J[3])), l = Math.max(0, Math.min(2, Math.round(Math.log2(m / 80)))), g = pyr[l], k = 1 / (1 << l), bx = (q.u + .5) * k - .5, by = (q.v + .5) * k - .5, a0 = (J[0] * c + J[1] * s) * k, a1 = (-J[0] * s + J[1] * c) * k, b0 = (J[2] * c + J[3] * s) * k, b1 = (-J[2] * s + J[3] * c) * k, W = g.w - 1.01, H = g.h - 1.01, d = g.d, w = g.w; let bits = 0;
+    for (let i = 0, p = 0; i < 256; i++, p += 4) { const x1 = PAIRS[p], y1 = PAIRS[p + 1], x2 = PAIRS[p + 2], y2 = PAIRS[p + 3], X1 = bx + a0 * x1 + a1 * y1, Y1 = by + b0 * x1 + b1 * y1, X2 = bx + a0 * x2 + a1 * y2, Y2 = by + b0 * x2 + b1 * y2; if (X1 < 0 || Y1 < 0 || X2 < 0 || Y2 < 0 || X1 > W || X2 > W || Y1 > H || Y2 > H) return false; if (bil(d, w, X1, Y1) < bil(d, w, X2, Y2)) bits |= 1 << (i & 31); if ((i & 31) === 31) { out[at + (i >> 5)] = bits; bits = 0; } }
+    return true;
+  }
+  learn(k) { if (k.pr && k.prP === k.P) return k.pr; const K = this.T.K(k.w, k.h); const L = this.points(k.pyr, k.P, K, 2), D = new Int32Array(L.length * 8), o = []; for (const q of L) if (this.print(k.pyr, q, 1, 0, D, o.length * 8)) o.push(q); k.prP = k.P; return k.pr = { n: o.length, D: D.slice(0, o.length * 8), X: Float32Array.from(o, q => q.X), Y: Float32Array.from(o, q => q.Y) }; }
+  find(pred, K, up, full) {
+    const T = this.T, F = T.kf.filter(k => k.pyr); if (!F.length) return null; let made = 0; for (const k of F) if (!k.pr || k.prP !== k.P) { if (made++ < 3) this.learn(k); } const kf = F.filter(k => k.pr); if (!kf.length) return null;
+    // level the picture: the vertical comes from the sensors, the direction from the last known one
+    const c0 = camPos(pred), n = up ? norm(up) : [pred.R[2], pred.R[5], pred.R[8]]; if (n[2] > -.2) return null; let x = [pred.R[0], pred.R[3], pred.R[6]]; const e = dot(x, n); x = norm([x[0] - e * n[0], x[1] - e * n[1], x[2] - e * n[2]]); const y = cross(n, x), R0 = [x[0], y[0], n[0], x[1], y[1], n[1], x[2], y[2], n[2]], h0 = Math.max(.5, Math.min(2.2, c0[2])), P0 = { R: R0, t: [-R0[2] * h0, -R0[5] * h0, -R0[8] * h0] };
+    if (this.pyr !== T.pyr) { this.pyr = T.pyr; this.L = this.points(T.pyr, P0, K, 2); this.D ||= new Int32Array(8 * 400); } const L = this.L; if (L.length < 12) return null;
+    const i = full ? this.n++ % 15 : this.n++ % 3, step = .42, fi = (i & 1 ? 1 : -1) * ((i + 1) >> 1) * step, c = Math.cos(fi), s = Math.sin(fi), D = this.D, M = []; // fi: the picture is turned by this much more than expected
+    for (const q of L) { if (!this.print(T.pyr, q, c, -s, D, 0)) continue; const [a, b] = D, B = [[63, null, 0], [63, null, 0]]; for (const k of kf) { const E = k.pr.D, m = k.pr.n; for (let j = 0, o = 0; j < m; j++, o += 8) { let e = pop(a ^ E[o]) + pop(b ^ E[o + 1]); if (e > 21) continue; for (let z = 2; z < 8; z++) e += pop(D[z] ^ E[o + z]); if (e < B[0][0]) { if (!B[0][1] || Math.hypot(B[0][1].X[B[0][2]] - k.pr.X[j], B[0][1].Y[B[0][2]] - k.pr.Y[j]) > .08) B[1] = B[0]; B[0] = [e, k.pr, j]; } else if (e < B[1][0] && Math.hypot(B[0][1].X[B[0][2]] - k.pr.X[j], B[0][1].Y[B[0][2]] - k.pr.Y[j]) > .08) B[1] = [e, k.pr, j]; } } for (const [e, p, j] of B) if (p) M.push([q, p.X[j], p.Y[j], e, c * q.X - s * q.Y, s * q.X + c * q.Y]); }
+    if (M.length < 7) return null; M.sort((p, q) => p[3] - q[3]); if (M.length > 160) M.length = 160;
+    // two pairs give a place, the others vote
+    let best = null, bn = 0; const m = M.length, seed = this.n * 7919; for (let t = 0; t < 420; t++) { const a = M[(t * 31 + seed) % Math.min(m, 24 + (t >> 1))], b = M[(t * 17 + (seed >> 3) + (t / 7 | 0)) % m], ux = b[4] - a[4], uy = b[5] - a[5], l = ux * ux + uy * uy; if (a[0] === b[0] || l < .05) continue; const vx = b[1] - a[1], vy = b[2] - a[2], p = (ux * vx + uy * vy) / l, q = (ux * vy - uy * vx) / l, sc = Math.hypot(p, q); if (sc < .6 || sc > 1.65 || Math.abs(Math.atan2(q, p)) > .42) continue; const tx = a[1] - p * a[4] + q * a[5], ty = a[2] - q * a[4] - p * a[5]; let k = 0; for (const e of M) if (Math.abs(p * e[4] - q * e[5] + tx - e[1]) < .05 && Math.abs(q * e[4] + p * e[5] + ty - e[2]) < .05) k++; if (k > bn) { bn = k; best = [p, q, tx, ty]; } }
+    if (bn < 6) return null; for (let z = 0; z < 3; z++) { const [p, q, tx, ty] = best, I = M.filter(e => Math.hypot(p * e[4] - q * e[5] + tx - e[1], q * e[4] + p * e[5] + ty - e[2]) < .06); if (new Set(I.map(e => e[0])).size < 6) return null; let ax = 0, ay = 0, bx = 0, by = 0; for (const e of I) { ax += e[4]; ay += e[5]; bx += e[1]; by += e[2]; } const k = I.length; ax /= k; ay /= k; bx /= k; by /= k; let A = 0, B = 0, N = 0; for (const e of I) { const X = e[4] - ax, Y = e[5] - ay, U = e[1] - bx, V = e[2] - by; A += X * U + Y * V; B += X * V - Y * U; N += X * X + Y * Y; } if (N < 1e-4) return null; A /= N; B /= N; best = [A, B, bx - A * ax + B * ay, by - B * ax - A * ay]; }
+    const [p, q, tx, ty] = best, sc = Math.hypot(p, q), a = Math.atan2(q, p) + fi, C = Math.cos(a), S = Math.sin(a), R = mul(R0, [C, S, 0, -S, C, 0, 0, 0, 1]), t = mv(R, [tx, ty, h0 * sc]); return { R, t: [-t[0], -t[1], -t[2]] };
+  }
+}
+
 // ---------- tracking ----------
 const PS = 8, PN = PS * PS, T = new Float32Array(PN);
 export class FloorTracker {
   constructor(o = {}) { this.useMarker = true; this.range = o.range || 2.6; this.det = new MarkerDetector(); this.fRatio = o.f || 0.8; this.fixedF = !!o.f; this.reset(); }
-  reset() { this.mis = 0; this.prob = 0; this.avR = 0.6; this.lastR = 0; this.P = null; this.kf = []; this.pts = []; this.fail = 0; this.good = 0; this.frame = 0; this.cand = null; this.state = 'search'; this.vel = [0, 0, 0, 0, 0, 0]; this.views = []; this.M = null; this.shared = null; this.anchors = []; this.mapping = false; this.lastObs = []; this.prob = 0; this.fDone = this.fixedF; this.disp = null; this.gs = [0, 0, 0]; }
+  reset() { this.mis = 0; this.prob = 0; this.avR = 0.6; this.lastR = 0; this.P = null; this.kf = []; this.pts = []; this.fail = 0; this.good = 0; this.frame = 0; this.cand = null; this.state = 'search'; this.vel = [0, 0, 0, 0, 0, 0]; this.views = []; this.M = null; this.shared = null; this.anchors = []; this.mapping = false; this.lastObs = []; this.prob = 0; this.fDone = this.fixedF; this.disp = null; this.gs = [0, 0, 0]; this.prints = new Prints(this); }
   K(w, h) { return { f: this.fRatio * Math.max(w, h), cx: (w - 1) / 2, cy: (h - 1) / 2 }; }
 
   // gyro: [rotation hypothesis A, hypothesis B] as angle vectors in the camera frame since the last frame (or null)
@@ -268,7 +303,7 @@ export class FloorTracker {
     if (!ok && prev && this.fail > 2 && this.kf.length) { // finding the place by its look
       const t = tiny(pyr), W = 24, H = t.length / W, c = [];
       if (this.frame % 2 === 0) for (const k of this.kf) {
-        if (k.w !== w || k.tiny.length !== t.length) continue; let bs = -1, bx = 0, by = 0;
+        if (this.fail > 30 || k.w !== w || k.tiny.length !== t.length) continue; let bs = -1, bx = 0, by = 0;
         for (let sy = -7; sy <= 7; sy++) for (let sx = -7; sx <= 7; sx++) {
           let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0; for (let y = Math.max(0, -sy); y < Math.min(H, H - sy); y++) for (let x = Math.max(0, -sx); x < Math.min(W, W - sx); x++) { const p = k.tiny[y * W + x], q = t[(y + sy) * W + x + sx]; n++; a += p; b += q; aa += p * p; bb += q * q; ab += p * q; }
           const va = aa - a * a / n, vb = bb - b * b / n, v = va > 1e-6 && vb > 1e-6 ? (ab - a * b / n) / Math.sqrt(va * vb) * Math.sqrt(n / t.length) ** .5 : -1; if (v > bs) { bs = v; bx = sx; by = sy; }
@@ -282,11 +317,14 @@ export class FloorTracker {
         if (q && q.inl >= 16 && q.inl > 0.55 * q.n && q.inl > this.minR() * q.vis && this.sane(q.P)) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; break; }
       }
     }
-    if (!ok && prev && this.fail > 1 && this.frame % 2) { const q = this.findOnMosaic(pred, K); if (q) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; } }
+    if (!ok && prev && this.fail > 2) { // from anywhere: prints of the floor
+      const P1 = this.prints.find(pred, K, aux?.up, this.fail > 6); if (P1 && this.sane(P1)) { const r = this.track(P1, K, 2, 7, 80, [], 14), q = r && this.track(r.P, K, 0, 6, 100, [], 3); if (q && q.inl >= 16 && q.inl > 0.55 * q.n && q.inl > this.minR() * q.vis && this.sane(q.P)) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; } }
+    }
+    if (!ok && prev && this.fail > 1 && this.fail < 40 && this.frame % 2) { const q = this.findOnMosaic(pred, K); if (q) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; } }
     // trial period after losing the floor: nothing goes into the map until several frames in a row agree
     if (ok && prev && (found || this.fail > (this.mapping ? 0 : 2)) && !this.prob && !mObs.length) this.prob = 5; if (!ok) this.prob = this.prob ? 5 : 0; const trial = ok && this.prob > 0 && --this.prob > 0 && !mObs.length;
     if (trial) { this.P = P; this.vel = [0, 0, 0, 0, 0, 0]; this.fail = Math.max(1, Math.min(this.fail, 2)); this.good = 0; this.state = 'weak'; this.smooth(K); this.inl = inl; return { P: this.disp, raw: this.P, K, state: this.state, marker: !!mk, inl }; }
-    if (ok) { if (this.frame % 5 === 0 && this.fDone) this.updateMosaic(P, K);
+    if (ok) { if (this.frame % 12 === 7) { const k = this.kf.find(k => k.pyr && (!k.pr || k.prP !== k.P)); if (k) this.prints.learn(k); /* a little at a time, so that it is ready when it is needed */ } if (this.frame % 5 === 0 && this.fDone) this.updateMosaic(P, K);
       if (prev && this.fail === 0) this.scoreGyro(prev, P, gyro); else this.vel = [0, 0, 0, 0, 0, 0];
       this.P = P; this.fail = 0; this.good++; this.state = 'ok'; if (this.pts.length >= 8) this.avR += (this.lastR - this.avR) * 0.08;
       this.markObs = mObs.length ? mObs.map(o => ({ X: o.X, Y: o.Y, u: o.u, v: o.v, fx: 1 })) : null; this.maybeKeyframe(P, K, pyr, inl);

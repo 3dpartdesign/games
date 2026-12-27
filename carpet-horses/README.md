@@ -14,15 +14,18 @@
 
 - **Dress up.** Brown, black, white, or white with black patches. Six mane colors, plaits, bows, flowers, a unicorn horn. Riders are girls or boys in eight outfit colors.
 - **A real race.** 13 laps (or 5, 9, 20), with places, lap counter and times. The first to win 3 races gets the cup.
-- **You ride.** On its own the horse only walks. The left thumb steers, and short pushes make it gallop. Keep to the track: along the edge it slows down.
+- **You ride, with one thumb.** On its own the horse only walks. Push the stick a little and it trots, all the way and it gallops. It follows the path, you choose the side. Along the edge it slows down.
 - **Jumps with skill.** Press on the yellow, hold for a longer jump, let go over the green. Too short or too long knocks the poles, much too long throws you off into the daisies. For small children the horse can help with steering and jumping.
 - **Every horse has a character.** Black is wild and fast, but gets upset easily. White is gentle, slow and steady. Patches has its own mind. Brown is a cheerful foodie.
 - **Plan your stops.** The stable button takes you straight there. Only whole laps count, and you start at the line again. Food, water and calm run down on the way. A hungry or nervous horse is slower, harder to jump and easily scared by a barking dog.
 - **The stable.** Get off, fetch hay, water or a treat from the stand and carry it to your horse, cuddle it, brush it. There is one of everything, it grows back after a few seconds, and whoever is first takes it. Leave with everything done and the horse runs fresh. Leave early and it sulks.
-- **Push, but not too long.** The button goes from green to red as the horse loses patience. Hold it too long and it stops listening, and the next time it may throw you off. After three times it won’t gallop until you cuddle it in the stable. A cuddle from the saddle helps a little.
+- **Breath.** Galloping empties a bar, trotting, walking and clean jumps fill it. An empty horse trots until it feels better. Nothing worse happens.
+- **Faster, if you like.** One tap is a short burst that costs breath. Spur on a tired horse and it stops listening, and the next time it may throw you off. After three times it wants a cuddle in the stable first.
 - **Throw a treat.** Little wooden crates on the track fill your pocket. An apple or a carrot thrown to a rival stops its horse to eat, unless it already had too many of those.
-- **It remembers.** Good care makes a horse calmer over time, constant pushing more nervous. Its favorites go into a diary.
+- **It remembers.** Good care makes a horse calmer over time, spurring it on when it is tired more nervous. Its favorites go into a diary.
 - **Horses worth a closer look.** Soft coats with hair and shine, manes and tails that swing, quilted saddle pads. The magnifier shows your rider and horse close up, and you can turn it off.
+- **Right behind your horse.** Without a camera you ride close up, and one button shows the whole meadow.
+- **Finds its place again.** Look away or walk around, then point the phone at the floor from any side: the game recognizes it by itself.
 - **Never lost.** Arrows on the ground lead you through every crossing, and when you stand still a small arrow shows which rider is yours. Hold the phone upright or sideways, the buttons rearrange.
 - **Draw the track.** Tap points on the floor or draw with your finger: an 8, a heart, any closed shape. It bends around your real things, and the stable finds a free place beside it.
 

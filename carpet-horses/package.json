@@ -15,7 +15,7 @@
   "scripts": {
     "build": "node build.mjs",
     "sculpt": "node tools/sculpt.mjs",
-    "test": "node test/rules.mjs"
+    "test": "node test/rules.mjs && node test/mane.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^6.0.0",
