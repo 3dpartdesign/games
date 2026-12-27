@@ -19,7 +19,7 @@
 - **Every horse has a character.** Black is wild and fast, but gets upset easily. White is gentle, slow and steady. Patches has its own mind. Brown is a cheerful foodie.
 - **Plan your stops.** The stable button takes you straight there. Only whole laps count, and you start at the line again. Food, water and calm run down on the way. A hungry or nervous horse is slower, harder to jump and easily scared by a barking dog.
 - **The stable.** Get off, fetch hay, water or a treat from the stand and carry it to your horse, cuddle it, brush it. There is one of everything, it grows back after a few seconds, and whoever is first takes it. Leave with everything done and the horse runs fresh. Leave early and it sulks.
-- **Push, but not too long.** Hold it too long and the horse throws you off or stops listening. After three times it won’t gallop until you cuddle it in the stable. A cuddle from the saddle helps a little.
+- **Push, but not too long.** The button goes from green to red as the horse loses patience. Hold it too long and it stops listening, and the next time it may throw you off. After three times it won’t gallop until you cuddle it in the stable. A cuddle from the saddle helps a little.
 - **Throw a treat.** Little wooden crates on the track fill your pocket. An apple or a carrot thrown to a rival stops its horse to eat, unless it already had too many of those.
 - **It remembers.** Good care makes a horse calmer over time, constant pushing more nervous. Its favorites go into a diary.
 - **Horses worth a closer look.** Soft coats with hair and shine, manes and tails that swing, quilted saddle pads. The magnifier shows your rider and horse close up, and you can turn it off.
