@@ -10,4 +10,5 @@
      One QR code lets everyone in. Phones talk directly to each other, encrypted.
      Works upright and sideways.
      When the phone loses the floor, it finds its place again by itself, from any side.
+     Corners can lie far apart: on the way from one to the next the game quietly remembers the floor in between.
 ```

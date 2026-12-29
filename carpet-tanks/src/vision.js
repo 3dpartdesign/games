@@ -265,8 +265,8 @@ class Prints {
 // ---------- tracking ----------
 const PS = 8, PN = PS * PS, T = new Float32Array(PN);
 export class FloorTracker {
-  constructor(o = {}) { this.useMarker = true; this.range = o.range || 2.6; this.det = new MarkerDetector(); this.fRatio = o.f || 0.8; this.fixedF = !!o.f; this.reset(); }
-  reset() { this.mis = 0; this.prob = 0; this.avR = 0.6; this.lastR = 0; this.P = null; this.kf = []; this.pts = []; this.fail = 0; this.good = 0; this.frame = 0; this.cand = null; this.state = 'search'; this.vel = [0, 0, 0, 0, 0, 0]; this.views = []; this.M = null; this.shared = null; this.anchors = []; this.mapping = false; this.lastObs = []; this.prob = 0; this.fDone = this.fixedF; this.disp = null; this.gs = [0, 0, 0]; this.prints = new Prints(this); }
+  constructor(o = {}) { this.useMarker = true; this.range = o.range || 2.6; this.far = 7; /* points may lie further out than the small top view reaches */ this.det = new MarkerDetector(); this.fRatio = o.f || 0.8; this.fixedF = !!o.f; this.reset(); }
+  reset() { this.mis = 0; this.fast = 0; this.risk = 0; this.dry = 0; this.from = null; this.lastKf = -99; this.prob = 0; this.avR = 0.6; this.lastR = 0; this.P = null; this.kf = []; this.pts = []; this.fail = 0; this.good = 0; this.frame = 0; this.cand = null; this.state = 'search'; this.vel = [0, 0, 0, 0, 0, 0]; this.views = []; this.M = null; this.shared = null; this.anchors = []; this.mapping = false; this.lastObs = []; this.prob = 0; this.fDone = this.fixedF; this.disp = null; this.gs = [0, 0, 0]; this.prints = new Prints(this); }
   K(w, h) { return { f: this.fRatio * Math.max(w, h), cx: (w - 1) / 2, cy: (h - 1) / 2 }; }
 
   // gyro: [rotation hypothesis A, hypothesis B] as angle vectors in the camera frame since the last frame (or null)
@@ -298,7 +298,9 @@ export class FloorTracker {
       let r = big ? this.track(pred, K, 2, 9, 60, mObs, 14) : this.track(pred, K, 1, 6, 55, mObs, 8);
       if (!r && !big) r = this.track(pred, K, 2, 9, 60, mObs, 14);
       if (r) { const q = this.track(r.P, K, 0, big ? 5 : 3, 100, mObs, 3); this.lastR = q ? q.inl / Math.max(1, q.vis) : 0; if (q && (q.inl >= 12 || (mObs.length && q.inl >= 5)) && q.inl > 0.5 * q.n && (mObs.length || this.lastR > (big || this.prob || this.mapping ? this.minR() : 0.28)) && this.sane(q.P)) { P = q.P; inl = q.inl; ok = true; if (!this.prob && !big) this.learn(q, K, mObs.length > 0); this.lastObs = q.obs.filter(o => o.in); if (this.shared && !this.fDone && this.frame % 6 === 0) { const so = this.lastObs.filter(o => o.p.sh); if (so.length >= 20) { this.P = P; this.calibrate(so.slice(0, 40).sort((a, b) => a.u - b.u), w, h); } } } }
-    }
+      if (!ok && !big && !mObs.length) { // a blurred picture: fine detail is gone, but larger patches still tell where we are. Good enough until the phone slows down
+        const w3 = logR(mul(pred.R, tr(prev.R))); if (len(w3) > .012 || this.fast > 0) { let a = r || this.track(pred, K, 2, 9, 80, [], 14); if (a) for (const [L, rad] of [[1, 6], [2, 4]]) { const q = this.track(a.P, K, L, rad, 110, [], L === 1 ? 7 : 9); if (q && q.inl >= 14 && q.inl > .5 * q.n && q.inl > .3 * q.vis && this.sane(q.P)) { P = q.P; inl = q.inl; ok = true; this.lastR = q.inl / q.vis; this.lastObs = q.obs.filter(o => o.in); this.fast = 4; break; } } } }
+      if (ok && this.fast > 0) this.fast--; }
     if (!ok && mObs.length && pred) { const q = refinePose(pred, K, mObs, 8, 99, 99); if (q && this.sane(q)) { P = q; ok = true; } }
     if (!ok && prev && this.fail > 2 && this.kf.length) { // finding the place by its look
       const t = tiny(pyr), W = 24, H = t.length / W, c = [];
@@ -314,21 +316,22 @@ export class FloorTracker {
       for (const [v, k, du, dv] of c.slice(0, 3)) {
         if (v < 0.5) break; const E = expR([-dv / K.f, du / K.f, 0]), P0 = { R: mul(E, k.P.R), t: mv(E, k.P.t) };
         const r = this.track(P0, K, 2, 11, 80, [], 18); if (!r) continue; const q = this.track(r.P, K, 0, 6, 100, [], 3);
-        if (q && q.inl >= 16 && q.inl > 0.55 * q.n && q.inl > this.minR() * q.vis && this.sane(q.P)) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; break; }
+        if (q && q.inl >= 16 && q.inl > 0.55 * q.n && q.inl > this.minR() * q.vis && this.sane(q.P) && this.likely(q.P, gyro)) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; break; }
       }
     }
     if (!ok && prev && this.fail > 2) { // from anywhere: prints of the floor
-      const P1 = this.prints.find(pred, K, aux?.up, this.fail > 6); if (P1 && this.sane(P1)) { const r = this.track(P1, K, 2, 7, 80, [], 14), q = r && this.track(r.P, K, 0, 6, 100, [], 3); if (q && q.inl >= 16 && q.inl > 0.55 * q.n && q.inl > this.minR() * q.vis && this.sane(q.P)) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; } }
+      const P1 = this.prints.find(pred, K, aux?.up, this.fail > 6); if (P1 && this.sane(P1)) { const r = this.track(P1, K, 2, 7, 80, [], 14), q = r && this.track(r.P, K, 0, 6, 100, [], 3); if (q && q.inl >= 16 && q.inl > 0.55 * q.n && q.inl > this.minR() * q.vis && this.sane(q.P) && this.likely(q.P, gyro)) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; } }
     }
-    if (!ok && prev && this.fail > 1 && this.fail < 40 && this.frame % 2) { const q = this.findOnMosaic(pred, K); if (q) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; } }
+    if (!ok && prev && this.fail > 1 && this.fail < 40 && this.frame % 2) { const q = this.findOnMosaic(pred, K); if (q && this.likely(q.P, gyro)) { P = q.P; inl = q.inl; ok = found = true; this.lastR = q.inl / q.vis; } }
     // trial period after losing the floor: nothing goes into the map until several frames in a row agree
-    if (ok && prev && (found || this.fail > (this.mapping ? 0 : 2)) && !this.prob && !mObs.length) this.prob = 5; if (!ok) this.prob = this.prob ? 5 : 0; const trial = ok && this.prob > 0 && --this.prob > 0 && !mObs.length;
+    if (ok && prev && (found || this.fail > (this.mapping ? 0 : 2) && !(this.fail < 3 && inl >= 18 && this.lastR > .4)) && !this.prob && !mObs.length) this.prob = 5; if (!ok) this.prob = this.prob ? 5 : 0; const trial = ok && this.prob > 0 && --this.prob > 0 && !mObs.length;
     if (trial) { this.P = P; this.vel = [0, 0, 0, 0, 0, 0]; this.fail = Math.max(1, Math.min(this.fail, 2)); this.good = 0; this.state = 'weak'; this.smooth(K); this.inl = inl; return { P: this.disp, raw: this.P, K, state: this.state, marker: !!mk, inl }; }
     if (ok) { if (this.frame % 12 === 7) { const k = this.kf.find(k => k.pyr && (!k.pr || k.prP !== k.P)); if (k) this.prints.learn(k); /* a little at a time, so that it is ready when it is needed */ } if (this.frame % 5 === 0 && this.fDone) this.updateMosaic(P, K);
       if (prev && this.fail === 0) this.scoreGyro(prev, P, gyro); else this.vel = [0, 0, 0, 0, 0, 0];
       this.P = P; this.fail = 0; this.good++; this.state = 'ok'; if (this.pts.length >= 8) this.avR += (this.lastR - this.avR) * 0.08;
       this.markObs = mObs.length ? mObs.map(o => ({ X: o.X, Y: o.Y, u: o.u, v: o.v, fx: 1 })) : null; this.maybeKeyframe(P, K, pyr, inl);
-    } else if (prev) { this.P = pred || prev; this.fail++; this.good = 0; this.vel = this.vel.map(v => v * 0.6); this.state = this.fail > 10 ? 'lost' : 'weak'; }
+    } else if (prev) { if (!this.fail) this.from = camPos(prev); this.P = pred || prev; this.fail++; this.good = 0; this.vel = this.vel.map(v => v * 0.6); this.state = this.fail > 10 ? 'lost' : 'weak'; }
+    this.risk += .2 * ((this.fail || this.fast && inl < 32 ? 1 : 0) - this.risk); // close to losing the floor
     this.smooth(K); this.inl = inl; this.Kk = K;
     return this.P ? { P: this.disp, raw: this.P, K, state: this.state, marker: !!mk, inl } : { P: null, K, state: this.state, marker: !!mk, inl };
   }
@@ -339,6 +342,10 @@ export class FloorTracker {
     this.det2 ||= new MarkerDetector(); const r = this.det2.detect({ w, h, d }, img.w); if (r) r.corners = r.corners.map(c => [c[0] + x0, c[1] + y0]); return r;
   }
   sane(P) { const c = camPos(P); return c[2] > 0.12 && c[2] < 6 && Math.hypot(c[0], c[1]) < 9; }
+  likely(P, gyro) { // could the phone have got there since the floor was lost? Floors repeat (tiles, boards), so a look-alike elsewhere must not count
+    if (!gyro || !this.from || !this.P || this.fail > 75) return true; const c = camPos(P), a = this.from, w = logR(mul(P.R, tr(this.P.R)));
+    return Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) < .45 + .07 * this.fail && len(w) < .4 + .012 * this.fail;
+  }
   predict(P, gyro) {
     const v = this.vel, i = gyro ? (this.gs[1] < this.gs[2] ? 0 : 1) : -1; let w = [v[0], v[1], v[2]];
     if (gyro && Math.min(this.gs[1], this.gs[2]) <= this.gs[0] * 1.1 + 1e-9) w = gyro[i];
@@ -400,13 +407,19 @@ export class FloorTracker {
   }
   maybeKeyframe(P, K, pyr, inl, force) {
     if (!force && this.good < 2 || this.useMarker && !this.fDone && this.frame < 40) { if (this.pts.length) return; }
-    const c = camPos(P), z = [P.R[6], P.R[7], P.R[8]], last = this.lastKf || -99; let near = 9;
-    for (const k of this.kf) if (k.w === this.w) { const d = Math.hypot(k.c[0] - c[0], k.c[1] - c[1], k.c[2] - c[2]) / 0.3 + Math.acos(Math.min(1, dot(k.z, z))) / 0.3; if (d < near) near = d; }
-    if (!force && (!(near > 1 || inl < 30 && near > 0.35) || this.frame - last < 4)) return;
-    if (!force && Math.abs(this.vel[0]) + Math.abs(this.vel[1]) > 0.02) return; // not from blurred frames
+    const c = camPos(P), z = [P.R[6], P.R[7], P.R[8]], last = this.lastKf ?? -99; let near = 9;
+    for (const k of this.kf) if (k.w === this.w && !k.soft) { const d = Math.hypot(k.c[0] - c[0], k.c[1] - c[1], k.c[2] - c[2]) / 0.3 + Math.acos(Math.min(1, dot(k.z, z))) / 0.3; if (d < near) near = d; }
+    // Helper points: when the picture moves onto floor with nothing to hold on to yet, points are laid there at once, even from a blurred frame.
+    // They only carry the tracking across and give way to sharp ones as soon as the phone is steadier
+    const blur = Math.abs(this.vel[0]) + Math.abs(this.vel[1]) > 0.02, normal = (near > 1 || inl < 30 && near > 0.35) && this.frame - last >= 4 && !blur, help = !force && !normal && inl >= 10 && this.frame - last >= 2 && this.frame > (this.dry || 0) && this.bare(P, K);
+    if (!force && !normal && !help) return;
     this.lastKf = this.frame;
-    const k = { P, c, z, pyr, w: this.w, h: this.h, tiny: tiny(pyr), obs: this.lastObs.map(o => ({ p: o.p, u: o.u, v: o.v })), keep: !!force, up: this.aux?.up || null, th: this.aux?.rgba ? thumb(this.aux.rgba, this.w, this.h) : null }; if (this.markObs) for (const o of this.markObs) k.obs.push(o); let added = this.addPoints(k, K); this.newKf = true;
-    if (force || added > 3 || this.kf.length < 3 || this.mapping) { this.kf.push(k); if (this.kf.length > (this.mapping ? 60 : 30)) { const o = this.kf.splice(Math.max(1, this.kf.findIndex((k, i) => i && !k.keep)), 1)[0]; this.pts = this.pts.filter(p => p.kf !== o); } }
+    const k = { P, c, z, pyr, w: this.w, h: this.h, tiny: tiny(pyr), obs: this.lastObs.map(o => ({ p: o.p, u: o.u, v: o.v })), keep: !!force, soft: help && (blur || !this.mapping), up: this.aux?.up || null, th: this.aux?.rgba ? thumb(this.aux.rgba, this.w, this.h) : null }; if (this.markObs) for (const o of this.markObs) k.obs.push(o); let added = this.addPoints(k, K); if (help && added < 4) { this.dry = this.frame + 6; return; } this.newKf = true;
+    if (force || added > 3 || this.kf.length < 3 || this.mapping) { this.kf.push(k); const helpers = this.mapping ? 0 : this.kf.filter(k => k.soft).length; if (this.kf.length > (this.mapping ? 60 : 30) || helpers > 8) { let i = this.kf.findIndex((k, i) => i && k.soft && i < this.kf.length - (this.mapping ? 12 : 1)); if (i < 0) i = Math.max(1, this.kf.findIndex((k, i) => i && !k.keep)); const o = this.kf.splice(i, 1)[0]; this.pts = this.pts.filter(p => p.kf !== o); } }
+  }
+  bare(P, K) { // is a good part of the floor in view still without points?
+    const N = 5, c = new Uint8Array(N * N), w = this.w / N, h = this.h / N; for (const p of this.pts) { if (p.q < 0) continue; const q = project(P, K, p.X, p.Y); if (q && q[0] >= 0 && q[1] >= 0 && q[0] < this.w && q[1] < this.h) c[(q[1] / h | 0) * N + (q[0] / w | 0)]++; }
+    let n = 0, e = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = unproject(P, K, (x + .5) * w, (y + .5) * h); if (!r || r[2] < .22 || r[3] > 5) continue; n++; if (c[y * N + x] < 2) e++; } return e >= 4 && e > n * .2;
   }
   addAnchor(u, v) { // an arena point marked by the user; stored in a keyframe, so it improves together with the map
     const K = this.K(this.w, this.h), r = this.P && unproject(this.P, K, u, v); if (!r || this.state !== 'ok') return null; const k0 = this.kf[this.kf.length - 1];
@@ -415,14 +428,15 @@ export class FloorTracker {
   }
   addPoints(k, K) {
     const s = k.pyr[1], { w, h, d } = s, G = 12, cell = Math.max(10, w / G), gx = Math.ceil(w / cell), gy = Math.ceil(h / cell), occ = new Uint8Array(gx * gy), best = new Float32Array(gx * gy), bp = new Int32Array(gx * gy);
-    for (const p of this.pts) { const q = project(k.P, K, p.X, p.Y); if (!q) continue; const x = q[0] / 2 / cell | 0, y = q[1] / 2 / cell | 0; if (x >= 0 && y >= 0 && x < gx && y < gy) occ[y * gx + x]++; }
+    const cellOf = p => { const q = project(k.P, K, p.X, p.Y); if (!q) return -1; const x = Math.floor(q[0] / 2 / cell), y = Math.floor(q[1] / 2 / cell); return x >= 0 && y >= 0 && x < gx && y < gy ? y * gx + x : -1; }; for (const p of this.pts) { if (p.soft && !k.soft) continue; const c = cellOf(p); if (c >= 0) occ[c]++; }
     for (let y = 8; y < h - 8; y += 1) for (let x = 8; x < w - 8; x += 1) {
       const c = (y / cell | 0) * gx + (x / cell | 0); if (occ[c] > 1) continue; const i = y * w + x; const q = Math.abs(d[i + 2] - d[i - 2]) + Math.abs(d[i + 2 * w] - d[i - 2 * w]) + Math.abs(d[i + w + 1] - d[i - w - 1]); if (q < 14) continue;
       let a = 0, b = 0, e = 0; for (let j = -2; j <= 2; j++) for (let n = -2; n <= 2; n++) { const o = i + j * w + n, X = d[o + 1] - d[o - 1], Y = d[o + w] - d[o - w]; a += X * X; b += X * Y; e += Y * Y; }
       const m = (a + e) / 2 - Math.sqrt(((a - e) / 2) ** 2 + b * b); if (m > best[c]) { best[c] = m; bp[c] = i; }
     }
     let n = 0; this.pid ||= 0;
-    for (let c = 0; c < best.length; c++) if (best[c] > 500) { const u = (bp[c] % w + .5) * 2 - .5, v = ((bp[c] / w | 0) + .5) * 2 - .5, r = unproject(k.P, K, u, v); if (!r || r[2] < 0.2 || Math.hypot(r[0], r[1]) > this.range) continue; const p = { X: r[0], Y: r[1], u, v, kf: k, J: this.jac(k.P, K, r[0], r[1]), n: 0, q: .5, bad: 0, id: this.pid++ }; this.pts.push(p); k.obs?.push({ p, u, v }); n++; }
+    for (let c = 0; c < best.length; c++) if (best[c] > 500) { const u = (bp[c] % w + .5) * 2 - .5, v = ((bp[c] / w | 0) + .5) * 2 - .5, r = unproject(k.P, K, u, v); if (!r || r[2] < 0.2 || Math.hypot(r[0], r[1]) > this.far) continue; const p = { X: r[0], Y: r[1], u, v, kf: k, J: this.jac(k.P, K, r[0], r[1]), soft: k.soft, n: 0, q: .5, bad: 0, id: this.pid++ }; this.pts.push(p); k.obs?.push({ p, u, v }); n++; if (!k.soft) occ[c]++; }
+    if (!k.soft && n > 8) this.pts = this.pts.filter(p => { if (!p.soft) return true; const c = cellOf(p); return c < 0 || !occ[c]; });
     if (this.pts.length > (this.mapping ? 1600 : 900)) { this.pts.sort((a, b) => (b.sh ? 9 : b.q) - (a.sh ? 9 : a.q)); this.pts.length = this.mapping ? 1300 : 700; }
     return n;
   }
