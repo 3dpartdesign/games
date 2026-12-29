@@ -8,8 +8,11 @@ Carpet Horses
      After three times it wants a cuddle in the stable first.
      Without a camera you ride right behind your horse, or look at the whole meadow.
      When the phone loses the floor, it finds its place again by itself, from any side.
+     Corners can lie far apart: on the way from one to the next the game quietly remembers the floor in between.
      Press to jump and hold for a longer jump. Let go over the green, or the poles fall. From a walk it makes a small hop.
-     Food, water and calm run down on the way. The stable button takes you straight there, only whole laps count.
+     A second bar shows its strength, which is food and water. Careful riding makes it last about five laps,
+     knocked poles, falls and Faster about three. Then it is time for the stable. An empty horse can't gallop.
+     The stable button takes you straight there, only whole laps count.
      In the stable you fetch hay, water and treats on foot, cuddle and brush. One of each, first come first served.
      Every horse has a character: black is wild and fast, white is gentle and steady, patches has its own mind,
      brown is a cheerful foodie. The way you ride and care for it changes it a little.
